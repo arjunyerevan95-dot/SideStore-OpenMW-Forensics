@@ -1,0 +1,74 @@
+name: OpenMW Refreshed IPA Forensic SideStore
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build observability-only SideStore
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout exact source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Select Xcode 26.2
+        uses: maxim-lobanov/setup-xcode@v1.6.0
+        with:
+          xcode-version: "26.2"
+
+      - name: Record immutable build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "repository=${GITHUB_REPOSITORY}"
+            echo "ref=${GITHUB_REF}"
+            echo "sha=${GITHUB_SHA}"
+            echo "runner_image=${ImageOS:-unknown}"
+            echo "runner_version=${ImageVersion:-unknown}"
+            sw_vers
+            xcodebuild -version
+            xcrun swift --version
+            git submodule status --recursive
+          } | tee build-inputs.txt
+
+      - name: Install upstream build tools
+        run: brew install ldid xcbeautify
+
+      - name: Build using SideStore's upstream build path
+        run: python3 scripts/ci/workflow.py build
+
+      - name: Record artifact hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          shasum -a 256 SideStore.ipa SideStore.dSYMs.zip | tee artifact-sha256.txt
+
+      - name: Upload forensic SideStore IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-OpenMW-Forensics
+          path: |
+            SideStore.ipa
+            artifact-sha256.txt
+            build-inputs.txt
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload dSYMs and ordinary build logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: SideStore-OpenMW-Forensics-dSYMs-and-logs
+          path: |
+            SideStore.dSYMs.zip
+            build/logs/
+          if-no-files-found: error
+          retention-days: 7
