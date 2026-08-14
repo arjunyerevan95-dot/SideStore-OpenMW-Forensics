@@ -14,6 +14,8 @@
 	<string>&lt;insert pairing file here&gt;</string>
 	<key>ALTServerID</key>
 	<string>1F7D5B55-79CE-4546-A029-D4DDC4AF3B6D</string>
+	<key>OpenMWForensicsBuild</key>
+	<string>WO7-EXPORT-89904C6-883DF5E2</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDocumentTypes</key>

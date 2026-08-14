@@ -469,6 +469,9 @@ private extension SettingsViewController
         {
             versionLabel += "\n\(getXcodeVersion())"
         }
+
+        versionLabel += "\nOpenMW Forensics WO7"
+        versionLabel += "\nWO7-EXPORT-89904C6-883DF5E2"
         
         return versionLabel
     }
