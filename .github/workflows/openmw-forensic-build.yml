@@ -19,10 +19,13 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      - name: Select Xcode 26.2
+      - name: Select Xcode 26.4
         uses: maxim-lobanov/setup-xcode@v1.6.0
         with:
-          xcode-version: "26.2"
+          # The exact upstream commit built successfully with Xcode 26.4.1 in
+          # SideStore run 29812797139. Xcode 26.2 rejects the pinned em_proxy
+          # archive layout before SideStore source compilation.
+          xcode-version: "26.4"
 
       - name: Record immutable build inputs
         shell: bash
