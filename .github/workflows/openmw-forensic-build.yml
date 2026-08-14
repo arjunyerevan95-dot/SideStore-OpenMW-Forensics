@@ -40,11 +40,28 @@ jobs:
             sw_vers
             xcodebuild -version
             xcrun swift --version
+            rustc --version
+            cargo --version
             git submodule status --recursive
           } | tee build-inputs.txt
 
       - name: Install upstream build tools
         run: brew install ldid xcbeautify
+
+      - name: Build pinned em_proxy dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup target add aarch64-apple-ios
+          pushd Dependencies/em_proxy
+          cargo build --release --target aarch64-apple-ios
+          cp target/aarch64-apple-ios/release/libem_proxy.a libem_proxy-ios.a
+          test -f em_proxy.h
+          grep -q 'start_em_proxy' em_proxy.swift
+          grep -q 'stop_em_proxy' em_proxy.swift
+          touch .skip-prebuilt-fetch-em_proxy
+          shasum -a 256 libem_proxy-ios.a em_proxy.h em_proxy.swift | tee ../../em-proxy-pinned-sha256.txt
+          popd
 
       - name: Build using SideStore's upstream build path
         run: python3 scripts/ci/workflow.py build
@@ -63,6 +80,7 @@ jobs:
             SideStore.ipa
             artifact-sha256.txt
             build-inputs.txt
+            em-proxy-pinned-sha256.txt
           if-no-files-found: error
           retention-days: 7
 
