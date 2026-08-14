@@ -8,6 +8,7 @@
 
 import UIKit
 import Foundation
+import CryptoKit
 import AltStoreCore
 import AltSign
 
@@ -75,6 +76,56 @@ final class ResignAppOperation: ResultOperation<ALTApplication>, OperationLoggin
         let destinationURL = InstalledApp.refreshedIPAURL(for: updatedApp)
         try FileManager.default.copyItem(at: resignedURL, to: destinationURL, shouldReplace: true)
         self.debugLog("Successfully resigned app to \(destinationURL.absoluteString)")
+
+        // Work Order 5 forensic observability only: preserve the exact Refreshed.ipa
+        // bytes before InstallAppOperation removes the App Group copy. This copy is
+        // not used for signing, staging, or installation and failures here must not
+        // change those semantics.
+        do {
+            let forensicDirectory = FileManager.default.documentsDirectory
+                .appendingPathComponent("OpenMW-WO5-Forensics", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: forensicDirectory,
+                withIntermediateDirectories: true,
+                attributes: nil
+            )
+
+            let forensicURL = forensicDirectory.appendingPathComponent(
+                "\(app.bundleIdentifier)-Refreshed.ipa"
+            )
+            try FileManager.default.copyItem(
+                at: destinationURL,
+                to: forensicURL,
+                shouldReplace: true
+            )
+
+            let forensicData = try Data(contentsOf: forensicURL, options: .mappedIfSafe)
+            let sha256 = SHA256.hash(data: forensicData)
+                .map { String(format: "%02x", $0) }
+                .joined()
+            let metadata: [String: Any] = [
+                "source": destinationURL.absoluteString,
+                "copy": forensicURL.absoluteString,
+                "size": forensicData.count,
+                "sha256": sha256,
+                "capturedAt": ISO8601DateFormatter().string(from: Date()),
+                "postCaptureMutation": false
+            ]
+            let metadataData = try JSONSerialization.data(
+                withJSONObject: metadata,
+                options: [.prettyPrinted, .sortedKeys]
+            )
+            try metadataData.write(
+                to: forensicURL.appendingPathExtension("json"),
+                options: .atomic
+            )
+            self.debugLog(
+                "[WO5 Forensics] Preserved exact Refreshed.ipa at \(forensicURL.path), " +
+                "size: \(forensicData.count), sha256: \(sha256)"
+            )
+        } catch {
+            self.debugLog("[WO5 Forensics] Failed to preserve Refreshed.ipa: \(error)")
+        }
         
         // Use appBundleURL since we need an app bundle, not .ipa.
         guard let resignedApplication = ALTApplication(fileURL: appBundleURL) else { throw OperationError.invalidApp }
